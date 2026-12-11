@@ -53,9 +53,10 @@ function buildShell() {
     <header class="top"><h1 id="title"></h1><div id="topExtra"></div>
       <button class="icon-btn" data-act="menu" aria-label="القائمة"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></button></header>
     <main id="page" class="page"></main>
-    <button class="fab" data-act="quickAdd" aria-label="تسجيل سريع">+</button>
-    <nav class="tabs">${TABS.map(([id, label, icon]) => `<button data-act="tab" data-tab="${id}"><svg viewBox="0 0 24 24">${icon}</svg><span>${label}</span></button>`).join('')}</nav>`;
+    <button class="fab" data-act="quickAdd" aria-label="تسجيل سريع" title="تسجيل سريع (N)"><b>+</b><em>تسجيل سريع</em></button>
+    <nav class="tabs"><div class="brand"><img src="icons/icon-192.png" alt=""><span>خطتي المالية</span></div>${TABS.map(([id, label, icon], i) => `<button data-act="tab" data-tab="${id}" title="${label} (${i + 1})"><svg viewBox="0 0 24 24">${icon}</svg><span>${label}</span></button>`).join('')}</nav>`;
   document.addEventListener('click', onClick);
+  document.addEventListener('keydown', onKey);
   $('#page').addEventListener('input', (e) => { if (e.target.dataset.wi !== undefined) { whatIf[e.target.dataset.wi] = e.target.value; updateWhatIf(); } });
 }
 
@@ -66,6 +67,17 @@ function onClick(e) {
   if (!a) return;
   const fn = ACTIONS[a.dataset.act];
   if (fn) { e.preventDefault(); fn(a.dataset, a); }
+}
+
+/** اختصارات الكيبورد على الكمبيوتر: Esc يقفل، 1-5 للتابات، N تسجيل سريع، ← → للشهور */
+function onKey(e) {
+  if (e.key === 'Escape') { if (document.querySelector('.sheet-wrap')) { e.preventDefault(); closeSheet(); } return; }
+  if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.sheet-wrap')) return;
+  if (e.target.closest('input, select, textarea, [contenteditable]')) return;
+  const k = e.key.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  if (/^[1-5]$/.test(k)) { e.preventDefault(); ACTIONS.tab({ tab: TABS[+k - 1][0] }); }
+  else if (k === 'n' || k === 'N' || k === 'ى') { e.preventDefault(); ACTIONS.quickAdd(); }
+  else if (tab === 'month' && (k === 'ArrowRight' || k === 'ArrowLeft')) { e.preventDefault(); ACTIONS.month({ d: k === 'ArrowRight' ? -1 : 1 }); }
 }
 
 /* ===================== الرسم ===================== */

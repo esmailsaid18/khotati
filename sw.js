@@ -1,7 +1,7 @@
 // Service Worker — بيحفظ نسخة من البرنامج عشان يشتغل من غير نت.
 // البيانات نفسها في IndexedDB ومش بتتلمس هنا، فالتحديثات متمسحش حاجة.
 // عند أي تعديل في الملفات: غيّر رقم VERSION عشان الموبايل ياخد التحديث.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = 'khotati-' + VERSION;
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
