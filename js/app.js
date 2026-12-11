@@ -328,7 +328,7 @@ function investTab() {
 
   const tSum = (+s.targets.stocks || 0) + (+s.targets.gold || 0) + (+s.targets.cash || 0);
   html += section('التوزيع الحالي مقابل المستهدف', chk.total > 0 ? `
-    ${chk.needsRebalance ? `<div class="banner warn">⚖️ محتاج إعادة توازن: فيه فئة بعدت عن المستهدف أكتر من ${money2(s.rebalancePct)}٪.</div>` : tSum ? '<p class="note ok">التوزيع في الحدود ✓</p>' : ''}
+    ${!tSum ? '<p class="note">حدد النسب المستهدفة من <a data-act="settings">الإعدادات</a> عشان يظهر تنبيه إعادة التوازن.</p>' : chk.needsRebalance ? `<div class="banner warn">⚖️ محتاج إعادة توازن: فيه فئة بعدت عن المستهدف أكتر من ${money2(s.rebalancePct)}٪.</div>` : tSum ? '<p class="note ok">التوزيع في الحدود ✓</p>' : ''}
     ${Object.entries(M.CLASSES).map(([c, label]) => { const x = chk.classes[c]; return `<div class="alloc">
       <div class="a-h"><b>${label}</b><span>${num(pct(x.pct / 100, 0), `نسبة ${label}`, [`<bdi>${money2(x.value)} ÷ ${money2(chk.total)}</bdi> = <bdi>${pct(x.pct / 100)}</bdi>`, `المستهدف <bdi>${money2(x.target)}٪</bdi>، الفرق <bdi>${money2(x.dev)}</bdi> نقطة`, `حد إعادة التوازن ±<bdi>${money2(s.rebalancePct)}</bdi> نقطة`], x.off ? 'neg' : '')} <small>/ ${int(x.target)}٪ · ${money(x.value)}</small></span></div>
       <div class="a-bar"><i class="${c}" style="width:${Math.min(100, x.pct).toFixed(1)}%"></i>${tSum ? `<em style="inset-inline-start:${Math.min(100, x.target)}%"></em>` : ''}</div></div>`; }).join('')}
@@ -675,7 +675,8 @@ const ACTIONS = {
     <button data-act="restore">⬇️ استيراد نسخة احتياطية</button>
     <a href="./tests/" target="_blank">🧪 اختبارات المعادلات</a>
     <button data-act="wipe" class="danger">🗑️ مسح كل البيانات</button></div>
-    <p class="note">${st().lastBackupAt ? 'آخر نسخة: ' + fullDate(st().lastBackupAt) : 'لسه مفيش نسخة احتياطية.'}</p>`, { small: true }),
+    <p class="note">${st().lastBackupAt ? 'آخر نسخة: ' + fullDate(st().lastBackupAt) : 'لسه مفيش نسخة احتياطية.'}</p>
+    <p class="note" id="offlineStatus">بيتأكد من التشغيل من غير نت…</p>`, { small: true }) && offlineStatus().then((t) => { const el = $('#offlineStatus'); if (el) el.innerHTML = t; }),
   backup: async () => {
     const ok = await S.exportBackup(state, today);
     if (ok) { st().lastBackupAt = today; closeAllSheets(); commit('النسخة جاهزة ✓ احفظها في الملفات أو iCloud'); }
@@ -747,10 +748,24 @@ function quickAdd() {
   });
 }
 
+/** حالة التشغيل من غير نت، بكلام مفهوم */
+async function offlineStatus() {
+  if (window.__swError) return `<span class="bad">التشغيل من غير نت مش شغال: ${esc(window.__swError)}</span>`;
+  if (!('serviceWorker' in navigator)) return '<span class="bad">المتصفح ده مش بيدعم التشغيل من غير نت.</span>';
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) return '<span class="warn">التشغيل من غير نت لسه متسجّلش. اقفل البرنامج وافتحه تاني وانت متصل.</span>';
+  const keys = (await caches.keys()).filter((k) => k.startsWith('khotati-'));
+  let n = 0;
+  for (const k of keys) n = Math.max(n, (await (await caches.open(k)).keys()).length);
+  if (!navigator.serviceWorker.controller || n < 9) return `<span class="warn">بيتحفظ على الجهاز (${int(n)} ملف)… اقفل البرنامج وافتحه تاني وانت متصل.</span>`;
+  return `<span class="ok">جاهز يشتغل من غير نت ✓ (${int(n)} ملف محفوظ)</span>`;
+}
+
 /* ===================== التحديثات ===================== */
 function registerSW() {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
-  navigator.serviceWorker.register('./sw.js').then((reg) => {
+  (window.__swReg || navigator.serviceWorker.register('./sw.js')).then((reg) => {
+    if (!reg) return;
     const ask = (w) => {
       if ($('.update')) return;
       const b = document.createElement('div');
@@ -766,8 +781,10 @@ function registerSW() {
     });
     setInterval(() => reg.update().catch(() => {}), 3600 * 1000);
   }).catch(() => {});
+  // إعادة التحميل بس لما تحديث يستبدل نسخة قديمة، مش في أول تثبيت
   let reloading = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloading) { reloading = true; location.reload(); } });
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloading) { reloading = true; location.reload(); } });
 }
 
 init().catch((e) => { document.body.innerHTML = `<p style="padding:20px">حصلت مشكلة في فتح البيانات: ${esc(e.message)}</p>`; console.error(e); });

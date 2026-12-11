@@ -16,6 +16,13 @@
 </head>
 <body>
 <div class="loading">خطتي المالية</div>
+<script>
+  // تسجيل التشغيل من غير نت أول حاجة، حتى لو باقي البرنامج اتأخر
+  window.__swReg = ('serviceWorker' in navigator && location.protocol !== 'file:')
+    ? navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).catch(function (e) { window.__swError = e && e.message || String(e); return null; })
+    : Promise.resolve(null);
+  if (!('serviceWorker' in navigator)) window.__swError = 'المتصفح ده مش بيدعم التشغيل من غير نت';
+</script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>
